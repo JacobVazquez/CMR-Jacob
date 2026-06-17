@@ -1,0 +1,355 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Rol {
+  ADMIN
+  VENDEDOR
+  SOLO_LECTURA
+}
+
+enum EtapaEmbudo {
+  NUEVO
+  CONTACTADO
+  CITA_AGENDADA
+  PROPUESTA_ENVIADA
+  GANADO
+  PERDIDO
+}
+
+enum EstadoCartera {
+  ACTIVO
+  GANADO
+  PERDIDO
+  ARCHIVADO
+}
+
+enum Temperatura {
+  CALIENTE
+  TIBIO
+  FRIO
+}
+
+enum EstatusBasePago {
+  PENDIENTE
+  PAGADO
+  VENCIDO
+}
+
+enum MetodoPago {
+  TRANSFERENCIA
+  TARJETA
+  LIGA_PAGO
+  MESES_SIN_INTERESES
+}
+
+enum TipoArchivo {
+  COMPROBANTE
+  CONTRATO
+  IDENTIFICACION
+  COTIZACION
+  OTRO
+}
+
+model Usuario {
+  id                   String    @id @default(cuid())
+  nombre               String
+  correo               String    @unique
+  passwordHash         String
+  rol                  Rol       @default(VENDEDOR)
+  avatarUrl            String?
+  activo               Boolean   @default(true)
+  onboardingCompletado Boolean   @default(false)
+  preferenciaTema      String    @default("auto")
+  densidad             String    @default("comoda")
+  columnasFavoritas    String[]  @default([])
+  metaMensual          Float?
+  comision             Float?
+  creadoEn             DateTime  @default(now())
+  actualizadoEn        DateTime  @updatedAt
+
+  clientes             Cliente[]
+  citas                Cita[]
+  pagos                Pago[]
+  recordatorios        Recordatorio[]
+  bitacora             RegistroAuditoria[]
+  favoritos            Favorito[]
+  vistasGuardadas      VistaGuardada[]
+  paginaAgenda         PaginaAgenda?
+
+  @@index([correo])
+}
+
+model Cliente {
+  id                   String        @id @default(cuid())
+  nombre               String
+  telefono             String?
+  correo               String?
+  origen               String?
+  utmCampaign          String?
+  etapa                EtapaEmbudo   @default(NUEVO)
+  estadoCartera        EstadoCartera @default(ACTIVO)
+  temperatura          Temperatura   @default(TIBIO)
+  objecion             String?
+  notas                String?
+  proximaAccion        String?
+  proximaAccionFecha   DateTime?
+  valorEstimado        Float?
+  motivoPerdida        String?
+  ultimoContacto       DateTime?
+  primerContacto       DateTime?
+  estadoAnterior       EstadoCartera?
+  etapaAnterior        EtapaEmbudo?
+  eliminadoEn          DateTime?
+  creadoEn             DateTime      @default(now())
+  actualizadoEn        DateTime      @updatedAt
+  versionEdicion       Int           @default(1)
+
+  empresa              String?
+  empresaGiro          String?
+  empresaPuesto        String?
+  empresaRfc           String?
+  empresaWeb           String?
+  empresaDireccion     String?
+  empresaTamano        String?
+  empresaNotas         String?
+  productoInteres      String?
+
+  vendedorId           String?
+  vendedor             Usuario?      @relation(fields: [vendedorId], references: [id])
+
+  historial            HistorialInteraccion[]
+  pagos                Pago[]
+  citas                Cita[]
+  archivos             ArchivoCliente[]
+  etiquetas            ClienteEtiqueta[]
+  favoritos            Favorito[]
+
+  @@index([nombre])
+  @@index([telefono])
+  @@index([correo])
+  @@index([empresa])
+  @@index([etapa])
+  @@index([estadoCartera])
+  @@index([vendedorId])
+  @@index([eliminadoEn])
+  @@index([proximaAccionFecha])
+  @@index([creadoEn])
+}
+
+model HistorialInteraccion {
+  id            String   @id @default(cuid())
+  clienteId     String
+  tipo          String
+  descripcion   String
+  fecha         DateTime @default(now())
+  fechaEditable DateTime?
+  autorId       String?
+  autorNombre   String?
+  metadata      String?
+  eliminadoEn   DateTime?
+
+  cliente       Cliente  @relation(fields: [clienteId], references: [id])
+
+  @@index([clienteId])
+  @@index([fecha])
+  @@index([eliminadoEn])
+}
+
+model Cita {
+  id            String    @id @default(cuid())
+  clienteId     String?
+  vendedorId    String
+  titulo        String
+  fechaInicio   DateTime
+  fechaFin      DateTime
+  googleEventId String?
+  googleMeetUrl String?
+  notas         String?
+  estatus       String    @default("programada")
+  eliminadoEn   DateTime?
+  creadoEn      DateTime  @default(now())
+
+  cliente       Cliente?  @relation(fields: [clienteId], references: [id])
+  vendedor      Usuario   @relation(fields: [vendedorId], references: [id])
+
+  @@index([vendedorId])
+  @@index([fechaInicio])
+  @@index([clienteId])
+  @@index([eliminadoEn])
+}
+
+model Pago {
+  id               String          @id @default(cuid())
+  clienteId        String
+  vendedorId       String?
+  monto            Float
+  metodo           MetodoPago
+  estatus          EstatusBasePago @default(PENDIENTE)
+  fechaPago        DateTime?
+  fechaVencimiento DateTime?
+  concepto         String?
+  folio            String?         @unique
+  eliminadoEn      DateTime?
+  creadoEn         DateTime        @default(now())
+
+  cliente          Cliente         @relation(fields: [clienteId], references: [id])
+  vendedor         Usuario?        @relation(fields: [vendedorId], references: [id])
+
+  @@index([clienteId])
+  @@index([vendedorId])
+  @@index([estatus])
+  @@index([fechaPago])
+  @@index([eliminadoEn])
+}
+
+model ArchivoCliente {
+  id             String      @id @default(cuid())
+  clienteId      String
+  tipo           TipoArchivo
+  nombre         String
+  mimeType       String
+  tamanoBytes    Int
+  datos          Bytes?
+  url            String?
+  subioPorId     String?
+  subioPorNombre String?
+  eliminadoEn    DateTime?
+  creadoEn       DateTime    @default(now())
+
+  cliente        Cliente     @relation(fields: [clienteId], references: [id])
+
+  @@index([clienteId])
+  @@index([eliminadoEn])
+}
+
+model Etiqueta {
+  id       String            @id @default(cuid())
+  nombre   String            @unique
+  color    String            @default("#5fd08a")
+  creadoEn DateTime          @default(now())
+
+  clientes ClienteEtiqueta[]
+}
+
+model ClienteEtiqueta {
+  clienteId  String
+  etiquetaId String
+
+  cliente    Cliente  @relation(fields: [clienteId], references: [id])
+  etiqueta   Etiqueta @relation(fields: [etiquetaId], references: [id])
+
+  @@id([clienteId, etiquetaId])
+}
+
+model Recordatorio {
+  id          String   @id @default(cuid())
+  usuarioId   String
+  clienteId   String?
+  titulo      String
+  descripcion String?
+  fecha       DateTime
+  completado  Boolean  @default(false)
+  pospuesto   Boolean  @default(false)
+  creadoEn    DateTime @default(now())
+
+  usuario     Usuario  @relation(fields: [usuarioId], references: [id])
+
+  @@index([usuarioId])
+  @@index([fecha])
+}
+
+model RegistroAuditoria {
+  id            String   @id @default(cuid())
+  usuarioId     String?
+  usuarioNombre String?
+  accion        String
+  entidad       String
+  entidadId     String?
+  descripcion   String
+  ip            String?
+  creadoEn      DateTime @default(now())
+
+  usuario       Usuario? @relation(fields: [usuarioId], references: [id])
+
+  @@index([usuarioId])
+  @@index([creadoEn])
+  @@index([entidad])
+}
+
+model Favorito {
+  id        String  @id @default(cuid())
+  usuarioId String
+  clienteId String
+
+  usuario   Usuario @relation(fields: [usuarioId], references: [id])
+  cliente   Cliente @relation(fields: [clienteId], references: [id])
+
+  @@unique([usuarioId, clienteId])
+}
+
+model Plantilla {
+  id            String   @id @default(cuid())
+  nombre        String
+  tipo          String
+  etapa         String?
+  objecion      String?
+  contenido     String
+  esFavorita    Boolean  @default(false)
+  usuarioId     String?
+  esSistema     Boolean  @default(false)
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  @@index([tipo])
+  @@index([usuarioId])
+}
+
+model ConfiguracionNegocio {
+  id                  String   @id @default("singleton")
+  nombre              String   @default("C.L.A.V.E.")
+  logoUrl             String?
+  colorMarca          String   @default("#5fd08a")
+  moneda              String   @default("MXN")
+  simboloMoneda       String   @default("$")
+  husoHorario         String   @default("America/Mexico_City")
+  horarioInicio       Int      @default(9)
+  horarioFin          Int      @default(18)
+  duracionCita        Int      @default(30)
+  metaMensual         Int      @default(30)
+  mensajeWhatsApp     String   @default("Hola {nombre}, gracias por tu interés. ¿Te late si agendamos una llamada para platicarte cómo te puedo ayudar?")
+  umbralEstancamiento Int      @default(7)
+  comisionGlobal      Float?
+  motivosPerdida      String[] @default(["Precio","Se fue con la competencia","No contestó","No era buen momento","No calificaba","Otro"])
+  actualizadoEn       DateTime @updatedAt
+}
+
+model PaginaAgenda {
+  id        String   @id @default(cuid())
+  usuarioId String   @unique
+  slug      String   @unique
+  titulo    String?
+  activa    Boolean  @default(true)
+  creadoEn  DateTime @default(now())
+
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id])
+
+  @@index([slug])
+}
+
+model VistaGuardada {
+  id        String   @id @default(cuid())
+  usuarioId String
+  nombre    String
+  filtros   String
+  seccion   String
+  creadoEn  DateTime @default(now())
+
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id])
+
+  @@index([usuarioId])
+}
